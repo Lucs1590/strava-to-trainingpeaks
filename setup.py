@@ -29,7 +29,7 @@ setup(
         "defusedxml==0.7.1",
         "langchain_openai==1.7.3",
         "langchain_core==1.7.3",
-        "numpy==2.5.4",
+        "numpy==2.5.5",
         "openai==3.46.0",
         "pandas==3.1.0",
         "python-dotenv==1.2.4",
