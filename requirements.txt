@@ -1,6 +1,6 @@
 cx_Freeze==8.7.4
 defusedxml==0.7.1
-langchain_openai==1.8.5
+langchain_openai==1.8.6
 langchain_core==1.8.5
 numpy==2.5.5
 openai==3.60.0
