@@ -30,7 +30,7 @@ setup(
         "langchain_openai==1.8.5",
         "langchain_core==1.8.5",
         "numpy==2.5.5",
-        "openai==3.60.0",
+        "openai==3.63.0",
         "pandas==3.1.1",
         "python-dotenv==1.2.4",
         "questionary==2.1.1",
