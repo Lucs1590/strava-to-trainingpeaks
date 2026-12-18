@@ -27,7 +27,7 @@ setup(
     packages=find_packages(),
     install_requires=[
         "defusedxml==0.7.1",
-        "langchain_openai==1.8.5",
+        "langchain_openai==1.8.10",
         "langchain_core==1.9.4",
         "numpy==2.5.5",
         "openai==3.66.0",
