@@ -315,14 +315,14 @@ class TCXProcessor:
                 )
                 return
 
-            response = client.audio.speech.create(
+            with client.audio.speech.with_streaming_response.create(
                 model="gpt-4o-mini-tts",
                 voice="alloy",
                 input=clean_text,
                 speed=1.1,
                 response_format="mp3"
-            )
-            response.stream_to_file(str(audio_filename), chunk_size=1024)
+            ) as response:
+                response.stream_to_file(str(audio_filename))
             self.logger.info("Audio summary saved as: %s", audio_filename)
 
         except Exception as err:
