@@ -1,3 +1,16 @@
+## 1.4.0 (2026-12-19)
+
+### Feat
+
+- implement real-time audio summary generation using OpenAI Realtime API
+- enhance README with AI-powered analysis and coach mode details
+- add additional dependencies for data processing in requirements and setup files
+- add websockets dependency and update Dockerfile for FFmpeg installation
+
+### Fix
+
+- update audio streaming response handling in TCXProcessor
+
 ## 1.3.1 (2026-07-04)
 
 ### Fix
