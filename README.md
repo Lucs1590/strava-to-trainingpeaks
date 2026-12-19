@@ -169,7 +169,8 @@ strava-to-trainingpeaks
 
 Generate spoken summaries of your training analysis:
 
-- Uses OpenAI's text-to-speech technology
+- Uses OpenAI Realtime (`gpt-realtime-2.1-mini`) to narrate the optional `gpt-6.1-terra` analysis
+- Requires FFmpeg with libmp3lame on PATH for MP3 conversion (Ubuntu: `sudo apt install ffmpeg`). Docker includes it.
 - Automatically removes markdown formatting
 - Saves MP3 files to your Downloads folder
 - Perfect for reviewing while cooling down or commuting

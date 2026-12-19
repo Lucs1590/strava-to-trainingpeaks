@@ -12,3 +12,4 @@ scipy==1.18.1
 setuptools
 tcxreader==0.4.11
 tqdm==4.70.1
+websockets>=14.1,<16
