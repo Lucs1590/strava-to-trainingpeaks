@@ -21,18 +21,21 @@ Originally created to sync triathlon training data from Samsung Watch to Trainin
 ## Features
 
 ### Core Functionality
+
 - 🏃 Download activities from Strava (running, cycling, swimming, and more)
 - 📊 Format TCX files for TrainingPeaks compatibility
 - ✅ Validate and optimize TCX data for different sports
 - 🎯 Interactive CLI with guided workflows
 
 ### AI-Powered Analysis
+
 - 🤖 Intelligent training analysis using OpenAI's GPT models
 - 📈 Performance metrics evaluation (pace, heart rate, power, cadence)
 - 💪 Identify strengths and areas for improvement
 - 🎧 Generate audio summaries of your training sessions
 
 ### Coach Mode (OAuth)
+
 - 👥 Manage multiple athletes from a single interface
 - 🔐 Secure OAuth 2.0 authorization
 - 🔄 Automatic token refresh
@@ -60,6 +63,7 @@ strava-to-trainingpeaks
 ```
 
 The CLI will guide you through:
+
 1. Selecting your sport (running, cycling, swimming, other)
 2. Downloading from Strava or providing a local TCX file
 3. Optional AI analysis of your training session
@@ -111,6 +115,7 @@ python interactive_setup.py
 ```
 
 Follow the prompts to choose between:
+
 - Global installation
 - Virtual environment
 - Docker container
@@ -160,6 +165,7 @@ The tool can analyze your training sessions using advanced language models:
 - **Training Plan Comparison**: Compare actual performance against planned workouts
 
 Example workflow:
+
 ```bash
 strava-to-trainingpeaks
 # Select sport → Download activity → Enable AI analysis → Answer prompts
@@ -207,16 +213,19 @@ The executable will be created in the `build/` directory.
 ## Resources & Links
 
 ### Articles & Tutorials
+
 - 📖 [Strava to Training Peaks - Complete Guide](https://medium.com/p/fa3a0fa05f79)
 - 🤖 [AI-Powered Training Analysis with LLM Integration](https://levelup.gitconnected.com/llm-to-strava-intelligent-training-analysis-with-ai-co-coaching-03f1cf866597)
 - 🎥 [Video: Manual Export from Strava to TrainingPeaks](https://www.youtube.com/watch?v=Y0nWzOAM8_M)
 
 ### Documentation
+
 - [Coach Mode Setup Guide](docs/coach_mode.md)
 - [Strava API Documentation](https://developers.strava.com/docs/)
 - [TrainingPeaks Import Guide](https://help.trainingpeaks.com/hc/en-us/articles/360014889633-Uploading-Activities)
 
 ### Project Information
+
 - **Author**: [Lucas Brito](https://lucasbrito.com.br/)
 - **Repository**: [github.com/Lucs1590/strava-to-trainingpeaks](https://github.com/Lucs1590/strava-to-trainingpeaks)
 - **License**: MIT License - see [LICENSE](LICENSE) file
@@ -247,6 +256,7 @@ pytest --cov --junitxml=junit.xml
 ## Support
 
 If you find this project helpful, please consider:
+
 - ⭐ Starring the repository
 - 📢 Sharing it with your training community
 - 🐛 Reporting bugs or suggesting features via [Issues](https://github.com/Lucs1590/strava-to-trainingpeaks/issues)
