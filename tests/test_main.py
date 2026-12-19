@@ -1,5 +1,7 @@
 # pylint: disable=protected-access
 import unittest
+import json
+import tempfile
 
 from pathlib import Path
 from unittest.mock import patch
@@ -416,7 +418,7 @@ class TestMain(unittest.TestCase):
             mock_info.assert_any_call("Validating the TCX file")
             mock_validate.assert_called_once_with("bike.tcx")
             mock_ai.assert_called_once()
-            mock_tss.assert_called_once()
+            mock_tss.assert_not_called()
 
     def test_process_by_sport_run_valid_with_ai(self):
         processor = TCXProcessor()
@@ -660,7 +662,7 @@ class TestMain(unittest.TestCase):
 
             mock_llm_instance = unittest.mock.Mock()
             mock_response = unittest.mock.Mock()
-            mock_response.content = [{'test': 'value'}, {"text": "LLM RESULT"}]
+            mock_response.text = "LLM RESULT"
             mock_llm_instance.invoke.return_value = mock_response
             mock_chat_openai.return_value = mock_llm_instance
 
@@ -683,9 +685,9 @@ class TestMain(unittest.TestCase):
             )
             mock_chat_openai.assert_called_once_with(
                 openai_api_key="testkey",
-                model="gpt-5-mini",
+                model="gpt-6.1-terra",
                 output_version="responses/v1",
-                reasoning={"effort": "minimal"},
+                use_responses_api=True,
                 model_kwargs={"text": {"verbosity": "high"}},
                 max_retries=8,
                 timeout=120
@@ -943,69 +945,64 @@ class TestMain(unittest.TestCase):
 
     def test_create_audio_summary_user_accepts(self):
         processor = TCXProcessor()
+        events = [
+            {"type": "session.created"},
+            {"type": "session.updated"},
+            {"type": "response.output_audio.delta", "delta": "AAAAAA=="},
+            {"type": "response.done", "response": {"status": "completed"}}
+        ]
 
-        with patch("src.main.openai.OpenAI") as mock_openai_class, \
+        def encode(command, **kwargs):
+            pcm = Path(command[command.index("-i") + 1])
+            self.assertEqual(pcm.read_bytes(), bytes(4))
+            Path(command[-1]).write_bytes(b"mp3")
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("src.main.Path.home", return_value=Path(tmp)), \
                 patch("src.main.time.time", return_value=1234567890), \
                 patch.dict("os.environ", {"OPENAI_API_KEY": "testkey"}), \
-                patch.object(processor, "_clean_text_for_speech", return_value="Clean text") as mock_clean, \
-                patch.object(processor.logger, "info") as mock_info:
-
-            mock_client = unittest.mock.Mock()
-            mock_response = unittest.mock.Mock()
-            mock_client.audio.speech.create.return_value = mock_response
-            mock_openai_class.return_value = mock_client
-
+                patch("src.main.shutil.which", return_value="ffmpeg"), \
+                patch("src.main.subprocess.run", side_effect=encode), \
+                patch("src.main.connect") as connect:
+            socket = connect.return_value.__enter__.return_value
+            socket.recv.side_effect = map(json.dumps, events)
             processor._create_audio_summary("## Test Analysis\n**Bold text**")
+            self.assertIn("gpt-realtime-2.1-mini", connect.call_args.args[0])
+            request = json.loads(socket.send.call_args.args[0])
+            self.assertEqual(request["type"], "response.create")
+            content = request["response"]["input"][0]["content"][0]
+            self.assertEqual(content["text"], "Test Analysis. Bold text")
+            audio = Path(tmp) / "Downloads" / "training_analysis_summary_1234567890.mp3"
+            self.assertEqual(audio.read_bytes(), b"mp3")
 
-            mock_openai_class.assert_called_once()
-            mock_clean.assert_called_once_with(
-                "## Test Analysis\n**Bold text**")
-            mock_client.audio.speech.create.assert_called_once_with(
-                model="gpt-4o-mini-tts",
-                voice="alloy",
-                input="Clean text",
-                speed=1.1,
-                response_format="mp3"
-            )
-            download_folder = Path.home() / "Downloads"
-
-            mock_response.stream_to_file.assert_called_once_with(
-                f"{download_folder}/training_analysis_summary_1234567890.mp3",
-                chunk_size=1024
-            )
-
-            info_calls = mock_info.call_args_list
-            self.assertTrue(
-                any(
-                    "Generating audio summary using OpenAI TTS" in call.args[0] for call in info_calls)
-            )
-
-            file_log_found = False
-            for call in info_calls:
-                if "Audio summary saved as:" in call.args[0] and len(call.args) > 1:
-                    self.assertEqual(
-                        str(call.args[1]),
-                        f"{download_folder}/training_analysis_summary_1234567890.mp3"
-                    )
-                    file_log_found = True
-                    break
-            self.assertTrue(
-                file_log_found, "Expected file logging call not found")
+    def test_realtime_rejects_invalid_audio(self):
+        processor = TCXProcessor()
+        for event in [
+            {"type": "error", "error": {"message": "API error"}},
+            {"type": "response.done", "response": {"status": "incomplete"}},
+            {"type": "response.done", "response": {"status": "completed"}}
+        ]:
+            with self.subTest(event=event), patch("src.main.connect") as connect, \
+                    tempfile.TemporaryFile() as stream:
+                socket = connect.return_value.__enter__.return_value
+                socket.recv.side_effect = map(json.dumps, [
+                    {"type": "session.created"}, {"type": "session.updated"}, event
+                ])
+                with self.assertRaises((RuntimeError, ValueError)):
+                    processor._stream_realtime_audio("key", "test", stream)
 
     def test_create_audio_summary_exception_handling(self):
         processor = TCXProcessor()
-
-        with patch("src.main.questionary.confirm") as mock_confirm, \
-                patch("src.main.openai.OpenAI", side_effect=Exception("OpenAI TTS Error")), \
+        with patch("src.main.shutil.which", return_value=None), \
                 patch.dict("os.environ", {"OPENAI_API_KEY": "testkey"}), \
-                patch.object(processor.logger, "warning") as mock_warning:
-
-            mock_confirm.return_value.ask.return_value = True
-
+                patch.object(processor.logger, "warning") as mock_warning, \
+                patch("src.main.connect") as connect:
             processor._create_audio_summary("Test text")
-
+            connect.assert_not_called()
             mock_warning.assert_called_once_with(
-                "Failed to generate audio summary: %s", "OpenAI TTS Error")
+                "Failed to generate audio summary: %s",
+                "FFmpeg is required to generate MP3 files"
+            )
 
     def test_create_audio_summary_empty_openai_key(self):
         processor = TCXProcessor()
