@@ -28,7 +28,7 @@ setup(
     install_requires=[
         "defusedxml==0.7.1",
         "langchain_openai==1.8.10",
-        "langchain_core==1.9.4",
+        "langchain_core==1.9.5",
         "numpy==2.5.5",
         "openai==3.66.0",
         "pandas==3.1.2",
