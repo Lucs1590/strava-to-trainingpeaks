@@ -40,7 +40,7 @@ setup(
         "requests",
         "scipy==1.18.1",
         "tcxreader==0.4.11",
-        "tqdm==4.70.1",
+        "tqdm==4.70.2",
         "websockets>=14.1,<16"
     ],
     entry_points={
