@@ -7,7 +7,7 @@ openai==3.66.0
 pandas==3.1.2
 pyarrow>=17.0.0
 numexpr>=2.10.0
-bottleneck>=1.4.0
+bottleneck>=1.6.1
 python-dotenv==1.2.4
 questionary==2.1.1
 requests
