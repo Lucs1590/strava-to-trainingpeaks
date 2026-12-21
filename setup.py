@@ -41,7 +41,7 @@ setup(
         "scipy==1.18.1",
         "tcxreader==0.4.11",
         "tqdm==4.70.2",
-        "websockets>=14.1,<16"
+        "websockets>=14.1,<18"
     ],
     entry_points={
         "console_scripts": [
