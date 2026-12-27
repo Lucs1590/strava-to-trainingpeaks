@@ -151,7 +151,7 @@ strava-coach-mode
 1. Select **"Sync activity for athlete"**
 2. Choose the athlete from the list
 3. Enter the Strava activity ID (found in the activity URL)
-4. The TCX file is downloaded to your Downloads folder
+4. Coach mode builds a TCX file in your Downloads folder from activity details and streams
 5. Optionally process it with the main application
 
 ### Finding Activity IDs
@@ -165,6 +165,21 @@ https://www.strava.com/activities/1234567890
 ```
 
 Or use **"List athlete's recent activities"** to see recent activity IDs.
+
+Coach mode prefers `id_str` for athletes and activities and falls back to `id`.
+It uses Python integers to preserve 64-bit IDs and read existing token files.
+
+### Strava endpoints
+
+- **Coach mode** uses `https://www.strava.com/api/v3` for activity lists, details
+  and streams. Keep this default until Strava confirms the new base URL is available.
+- **OAuth** uses `https://www.strava.com/oauth/authorize` for consent and
+  `https://www.strava.com/oauth/token` for token exchange and refresh.
+- **Personal mode** opens the activity's web export in the browser using your
+  signed-in Strava session.
+
+The optional `base_url` argument to `StravaAPIClient` applies only to REST
+requests. The client accepts HTTPS URLs on `www.strava.com` only.
 
 ---
 

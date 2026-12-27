@@ -13,7 +13,8 @@ import questionary
 
 from .strava_oauth import (
     StravaOAuthClient,
-    StravaAPIClient
+    StravaAPIClient,
+    get_strava_id
 )
 from .main import TCXProcessor
 
@@ -227,7 +228,7 @@ class CoachSyncManager:
         print("\n📋 Recent Activities:")
         print("-" * 60)
         for activity in activities:
-            activity_id = activity.get("id")
+            activity_id = get_strava_id(activity)
             name = activity.get("name", "Unnamed")
             sport = activity.get("type", "Unknown")
             distance = activity.get("distance", 0) / 1000

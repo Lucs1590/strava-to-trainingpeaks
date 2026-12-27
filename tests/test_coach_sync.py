@@ -305,6 +305,7 @@ class TestCoachSyncManager(unittest.TestCase):
             return_value={12345: "Alice"})
         manager.api_client = Mock()
         manager.api_client.list_activities = Mock(return_value=[
+            {"id_str": "9007199254740993", "id": 9007199254740992, "name": "Long Run"},
             {
                 "id": 1,
                 "name": "Morning Run",
@@ -316,8 +317,11 @@ class TestCoachSyncManager(unittest.TestCase):
 
         mock_select.return_value.ask.return_value = "Alice (ID: 12345)"
 
-        with patch('builtins.print'):
+        with patch('builtins.print') as mock_print:
             manager._list_activities()
+            output = [entry.args[0] for entry in mock_print.call_args_list]
+            self.assertTrue(any("[9007199254740993]" in line for line in output))
+            self.assertTrue(any("[1]" in line for line in output))
             manager.api_client.list_activities.assert_called_once_with(
                 12345,
                 per_page=10
