@@ -6,7 +6,7 @@ numpy==2.5.5
 openai==3.66.0
 pandas==3.1.2
 pyarrow>=26.0.1
-numexpr>=2.10.0
+numexpr>=2.14.2
 bottleneck>=1.6.1
 python-dotenv==1.2.4
 questionary==2.1.1
