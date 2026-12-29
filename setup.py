@@ -30,7 +30,7 @@ setup(
         "langchain_openai==1.8.11",
         "langchain_core==1.9.5",
         "numpy==2.5.5",
-        "openai==3.66.0",
+        "openai==3.76.1",
         "pandas==3.1.2",
         "pyarrow>=17.0.0",
         "numexpr>=2.10.0",
