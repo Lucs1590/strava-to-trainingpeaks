@@ -49,7 +49,7 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: Lucs1590/strava-to-trainingpeaks
-          file: coverage.xml
+          files: coverage.xml
           flags: unittests
           fail_ci_if_error: true
       
