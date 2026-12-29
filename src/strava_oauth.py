@@ -31,6 +31,16 @@ DEFAULT_SCOPES = "activity:read_all"
 DEFAULT_TOKEN_FILE = ".strava_tokens.json"
 
 
+def get_strava_id(record: dict) -> Optional[int]:
+    """Prefer the decimal representation and keep integer token keys."""
+    value = record.get("id_str") or record.get("id")
+    if isinstance(value, str) and value.isascii() and value.isdecimal():
+        return int(value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
+
+
 def setup_logging() -> logging.Logger:
     """Setup logging for the OAuth module."""
     logger = logging.getLogger(__name__)
@@ -520,8 +530,13 @@ class StravaOAuthClient:
             data = response.json()
 
             athlete = data.get("athlete", {})
+            athlete_id = get_strava_id(athlete)
+            if athlete_id is None:
+                self.logger.error("Token response has no valid athlete ID")
+                return None
+
             token = AthleteToken(
-                athlete_id=athlete.get("id"),
+                athlete_id=athlete_id,
                 athlete_name=f"{athlete.get('firstname', '')} {athlete.get('lastname', '')}".strip(
                 ),
                 access_token=data["access_token"],
@@ -615,7 +630,15 @@ class StravaOAuthClient:
 class StravaAPIClient:
     """Client for making authenticated Strava API requests."""
 
-    def __init__(self, oauth_client: StravaOAuthClient):
+    def __init__(
+        self, oauth_client: StravaOAuthClient, base_url: str = STRAVA_API_BASE
+    ):
+        # Only send bearer tokens to the approved Strava API host.
+        parsed = urlparse(base_url)
+        if (parsed.scheme != "https" or parsed.netloc != "www.strava.com"
+                or parsed.params or parsed.query or parsed.fragment):
+            raise ValueError("Invalid Strava API base URL")
+        self.base_url = base_url.rstrip("/")
         self.oauth_client = oauth_client
         self.logger = setup_logging()
 
@@ -634,7 +657,7 @@ class StravaAPIClient:
 
         try:
             response = requests.get(
-                f"{STRAVA_API_BASE}/activities/{activity_id}",
+                f"{self.base_url}/activities/{activity_id}",
                 headers=self._get_headers(token),
                 timeout=30
             )
@@ -655,7 +678,7 @@ class StravaAPIClient:
 
         try:
             response = requests.get(
-                f"{STRAVA_API_BASE}/athlete/activities",
+                f"{self.base_url}/athlete/activities",
                 headers=self._get_headers(token),
                 params={"page": page, "per_page": per_page},
                 timeout=30
@@ -669,13 +692,7 @@ class StravaAPIClient:
     def download_tcx(
         self, athlete_id: int, activity_id: int, output_path: str
     ) -> Optional[str]:
-        """
-        Download activity as TCX file.
-
-        Note: Strava API doesn't directly provide TCX export.
-        This uses the web export endpoint which requires the user to be logged in.
-        For API-based export, consider using the streams endpoint to build TCX.
-        """
+        """Build a TCX file from activity details and streams via the REST API."""
         token = self.oauth_client.get_valid_token(athlete_id)
         if not token:
             self.logger.error("No valid token for athlete %d", athlete_id)
@@ -687,7 +704,7 @@ class StravaAPIClient:
 
         try:
             response = requests.get(
-                f"{STRAVA_API_BASE}/activities/{activity_id}/streams",
+                f"{self.base_url}/activities/{activity_id}/streams",
                 headers=self._get_headers(token),
                 params={
                     "keys": "time,distance,latlng,altitude,heartrate,cadence,watts,temp",

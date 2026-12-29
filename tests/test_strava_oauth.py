@@ -3,7 +3,8 @@ import unittest
 import time
 import os
 import tempfile
-from unittest.mock import patch, Mock
+from pathlib import Path
+from unittest.mock import call, patch, Mock
 from urllib.parse import urlparse, parse_qs
 
 
@@ -16,8 +17,7 @@ from src.strava_oauth import (
     StravaAPIClient,
     DEFAULT_REDIRECT_URI,
     DEFAULT_SCOPES,
-    DEFAULT_TOKEN_FILE,
-    STRAVA_AUTH_URL
+    DEFAULT_TOKEN_FILE
 )
 
 
@@ -216,7 +216,7 @@ class TestStravaOAuthClient(unittest.TestCase):
             client = StravaOAuthClient(config)
             url = client.get_authorization_url()
 
-            self.assertIn(STRAVA_AUTH_URL, url)
+            self.assertEqual(url.split("?", maxsplit=1)[0], "https://www.strava.com/oauth/authorize")
             self.assertIn("client_id=12345", url)
             self.assertIn("response_type=code", url)
             self.assertIn("scope=activity%3Aread_all", url)
@@ -270,11 +270,48 @@ class TestStravaOAuthClient(unittest.TestCase):
 
             token = client._exchange_code_for_token("auth_code")
 
+            mock_post.assert_called_once_with(
+                "https://www.strava.com/oauth/token",
+                data={"client_id": "12345", "client_secret": "secret123",
+                      "code": "auth_code", "grant_type": "authorization_code"},
+                timeout=30
+            )
             self.assertIsNotNone(token)
             self.assertEqual(token.athlete_id, 12345)
             self.assertEqual(token.athlete_name, "John Doe")
             self.assertEqual(token.access_token, "access123")
             client.storage.save_token.assert_called_once()
+
+    @patch('src.strava_oauth.requests.post')
+    def test_athlete_id_round_trip(self, mock_post):
+        """Keep IDs above 2**53 exact across token exchange and storage."""
+        athlete_id = 9007199254740993
+        with tempfile.TemporaryDirectory() as directory:
+            client = StravaOAuthClient(StravaOAuthConfig(
+                client_id="12345", client_secret="secret123",
+                token_file=str(Path(directory) / "tokens.json")
+            ))
+            for athlete in (
+                {"id_str": str(athlete_id), "id": athlete_id - 1},
+                {"id_str": str(athlete_id)},
+                {"id": athlete_id}
+            ):
+                with self.subTest(athlete=athlete):
+                    mock_post.return_value.json.return_value = {
+                        "athlete": athlete, "access_token": "access",
+                        "refresh_token": "refresh", "expires_at": 3600
+                    }
+                    token = client._exchange_code_for_token("code")
+                    self.assertEqual(token.athlete_id, athlete_id)
+                    self.assertEqual(client.storage.get_token(athlete_id), token)
+
+    @patch('src.strava_oauth.requests.post')
+    def test_invalid_athlete_id_is_not_saved(self, mock_post):
+        client = StravaOAuthClient(StravaOAuthConfig("12345", "secret123"))
+        client.storage = Mock()
+        mock_post.return_value.json.return_value = {"athlete": {"id": 1.5}}
+        self.assertIsNone(client._exchange_code_for_token("code"))
+        client.storage.save_token.assert_not_called()
 
     @patch('src.strava_oauth.requests.post')
     def test_refresh_token(self, mock_post):
@@ -311,6 +348,12 @@ class TestStravaOAuthClient(unittest.TestCase):
 
             new_token = client.refresh_token(12345)
 
+            mock_post.assert_called_once_with(
+                "https://www.strava.com/oauth/token",
+                data={"client_id": "12345", "client_secret": "secret123",
+                      "grant_type": "refresh_token", "refresh_token": "old_refresh"},
+                timeout=30
+            )
             self.assertIsNotNone(new_token)
             self.assertEqual(new_token.access_token, "new_access123")
             client.storage.save_token.assert_called_once()
@@ -432,7 +475,10 @@ class TestStravaAPIClient(unittest.TestCase):
 
         self.assertIsNotNone(activity)
         self.assertEqual(activity["id"], 9876543)
-        mock_get.assert_called_once()
+        mock_get.assert_called_once_with(
+            "https://www.strava.com/api/v3/activities/9876543",
+            headers={"Authorization": "Bearer valid_token"}, timeout=30
+        )
 
     @patch('src.strava_oauth.requests.get')
     def test_list_activities(self, mock_get):
@@ -447,10 +493,64 @@ class TestStravaAPIClient(unittest.TestCase):
 
         self.oauth_client.get_valid_token = Mock(return_value=self.valid_token)
 
-        activities = self.api_client.list_activities(12345)
+        activities = self.api_client.list_activities(12345, page=2, per_page=10)
 
+        mock_get.assert_called_once_with(
+            "https://www.strava.com/api/v3/athlete/activities",
+            headers={"Authorization": "Bearer valid_token"},
+            params={"page": 2, "per_page": 10}, timeout=30
+        )
         self.assertIsNotNone(activities)
         self.assertEqual(len(activities), 2)
+
+    @patch('src.strava_oauth.requests.get')
+    def test_download_tcx_uses_activity_and_streams(self, mock_get):
+        """Both requests must preserve the entire 64-bit activity ID."""
+        self.oauth_client.get_valid_token = Mock(return_value=self.valid_token)
+        activity_id = 9223372036854775807
+        url = f"https://www.strava.com/api/v3/activities/{activity_id}"
+        headers = {"Authorization": "Bearer valid_token"}
+        mock_get.return_value.json.side_effect = [
+            {"id_str": str(activity_id), "type": "Run", "start_date": "2026-01-01T00:00:00Z"},
+            {"time": {"data": [0, 60]}, "distance": {"data": [0, 100]}}
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "activity.tcx"
+            result = self.api_client.download_tcx(12345, activity_id, str(path))
+            self.assertEqual(result, str(path))
+            self.assertEqual(path.read_text(encoding="utf-8").count("<Trackpoint>"), 2)
+
+        self.assertEqual(mock_get.call_args_list, [
+            call(url, headers=headers, timeout=30),
+            call(f"{url}/streams", headers=headers, params={
+                "keys": "time,distance,latlng,altitude,heartrate,cadence,watts,temp",
+                "key_by_type": "true"
+            }, timeout=30)
+        ])
+
+    @patch('src.strava_oauth.requests.get')
+    def test_custom_base_only_changes_rest_urls(self, mock_get):
+        self.oauth_client.get_valid_token = Mock(return_value=self.valid_token)
+        client = StravaAPIClient(self.oauth_client, base_url="https://www.strava.com/test/")
+        mock_get.return_value.json.side_effect = [[], {"id": 42}, {}]
+        client.list_activities(12345)
+        with tempfile.TemporaryDirectory() as directory:
+            client.download_tcx(12345, 42, str(Path(directory) / "test.tcx"))
+        self.assertEqual([c.args[0] for c in mock_get.call_args_list], [
+            "https://www.strava.com/test/athlete/activities",
+            "https://www.strava.com/test/activities/42",
+            "https://www.strava.com/test/activities/42/streams"
+        ])
+        self.assertEqual(
+            self.oauth_client.get_authorization_url().split("?", maxsplit=1)[0],
+            "https://www.strava.com/oauth/authorize"
+        )
+
+    def test_reject_untrusted_api_bases(self):
+        for url in ("http://www.strava.com/api/v3", "https://www.strava.com.example.org",
+                    "https://www.strava.com@other.example", "https://www.strava.com/?x=1"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                StravaAPIClient(self.oauth_client, base_url=url)
 
     def test_get_activity_no_token(self):
         """Test that get_activity returns None without valid token."""
