@@ -216,7 +216,7 @@ class TestStravaOAuthClient(unittest.TestCase):
             client = StravaOAuthClient(config)
             url = client.get_authorization_url()
 
-            self.assertEqual(url.split("?")[0], "https://www.strava.com/oauth/authorize")
+            self.assertEqual(url.split("?", maxsplit=1)[0], "https://www.strava.com/oauth/authorize")
             self.assertIn("client_id=12345", url)
             self.assertIn("response_type=code", url)
             self.assertIn("scope=activity%3Aread_all", url)
@@ -541,8 +541,10 @@ class TestStravaAPIClient(unittest.TestCase):
             "https://www.strava.com/test/activities/42",
             "https://www.strava.com/test/activities/42/streams"
         ])
-        self.assertEqual(self.oauth_client.get_authorization_url().split("?")[0],
-                         "https://www.strava.com/oauth/authorize")
+        self.assertEqual(
+            self.oauth_client.get_authorization_url().split("?", maxsplit=1)[0],
+            "https://www.strava.com/oauth/authorize"
+        )
 
     def test_reject_untrusted_api_bases(self):
         for url in ("http://www.strava.com/api/v3", "https://www.strava.com.example.org",
